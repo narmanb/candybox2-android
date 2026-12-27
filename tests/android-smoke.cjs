@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const { execFileSync } = require("node:child_process");
 const { mkdirSync } = require("node:fs");
-const { chromium } = require("playwright");
+const { _android: android } = require("playwright");
 
 const app = "io.github.narmanb.candybox2";
 const apk = process.argv[2];
@@ -9,18 +9,13 @@ const adb = (...args) => execFileSync(process.env.ADB || "adb", args, {encoding:
 const launch = () => adb("shell", "am", "start", "-W", "-n", app + "/.GameActivity");
 const readProgress = () => adb("shell", "run-as", app, "cat", "files/progress.txt");
 
-async function connect() {
-  const pid = adb("shell", "pidof", app).split(" ")[0];
-  const port = adb("forward", "tcp:0", "localabstract:webview_devtools_remote_" + pid);
-  const browser = await chromium.connectOverCDP("http://127.0.0.1:" + port, {timeout: 60000});
-  const context = browser.contexts()[0];
-  const page = context.pages()[0] || await context.waitForEvent("page");
-  return {browser, page, port};
-}
-
-async function disconnect({browser, port}) {
-  await browser.close();
-  adb("forward", "--remove", "tcp:" + port);
+async function connect(serial) {
+  const devices = await android.devices();
+  const device = devices.find(candidate => candidate.serial() === serial);
+  assert.ok(device, "Playwright can see the selected Android emulator");
+  const webView = await device.webView({pkg: app}, {timeout: 60000});
+  const page = await webView.page();
+  return {device, page};
 }
 
 async function tap(page, name) {
@@ -36,7 +31,8 @@ async function tap(page, name) {
 
 async function check() {
   assert.ok(apk, "Pass the debug APK path");
-  assert.match(adb("get-serialno"), /^emulator-/, "This smoke test resets the app on a disposable emulator");
+  const serial = adb("get-serialno");
+  assert.match(serial, /^emulator-/, "This smoke test resets the app on a disposable emulator");
   const bootDeadline = Date.now() + 180000;
   while (adb("shell", "getprop", "sys.boot_completed") !== "1") {
     if (Date.now() >= bootDeadline) throw Error("The Android emulator did not complete boot.");
@@ -49,7 +45,7 @@ async function check() {
   adb("shell", "pm", "clear", app);
   launch();
 
-  let connection = await connect();
+  let connection = await connect(serial);
   let page = connection.page;
   const resource = '[data-resource="Candies"] strong';
   await page.locator(resource).waitFor({timeout: 60000});
@@ -66,11 +62,11 @@ async function check() {
   assert.ok(Number(eaten) >= 1, "Eating candy is reflected in native persistent storage");
   adb("shell", "input", "keyevent", "3");
   await new Promise(resolve => setTimeout(resolve, 600));
-  await disconnect(connection);
+  await connection.device.close();
   adb("shell", "am", "force-stop", app);
   adb("install", "-r", apk);
   launch();
-  connection = await connect();
+  connection = await connect(serial);
   page = connection.page;
   await page.locator(resource).waitFor();
   assert.match(readProgress(), new RegExp("gameCandiesEatenCurrent=" + eaten + "(?:,|$)"));
@@ -81,7 +77,7 @@ async function check() {
   await page.waitForFunction(({resource, before}) => document.querySelector(resource).textContent !== before, {resource, before});
   mkdirSync("test-results", {recursive: true});
   await page.screenshot({path: "test-results/android-landscape.png"});
-  await disconnect(connection);
+  await connection.device.close();
   adb("shell", "cmd", "window", "user-rotation", "free");
   console.log("APK installed and played offline; touch, immersive toggle, Back, rotation, and progress after force-stop and reinstall verified.");
 }
