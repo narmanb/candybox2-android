@@ -1,6 +1,10 @@
 ///<reference path="Quest.ts"/>
 
 class TheSea extends Quest{
+    public getTouchControls(): string[]{
+        return this.getQuestEnded() ? [] : ["up", "down"];
+    }
+
     // Floors
     private floors: TheSeaFloor[] = [];
     
@@ -27,7 +31,7 @@ class TheSea extends Quest{
     
     // Constructor
     constructor(game: Game){
-        super(game, "You can move with the down and up arrow keys!");
+        super(game, typeof CandyAndroid !== "undefined" ? "Use Up and Down to swim to different depths." : "You can move with the down and up arrow keys!");
         
         // Resize the quest
         this.resizeQuest(100, 30);

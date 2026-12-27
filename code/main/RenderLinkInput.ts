@@ -34,7 +34,7 @@ class RenderLinkInput extends RenderLink{
             return false; // Avoid event bubbling
         });
         
-        // We set the focus
-        $(this.element).focus();
+        if(typeof CandyAndroid !== "undefined") CandyAndroid.connectField(this.element, true);
+        else $(this.element).focus();
     }
 }

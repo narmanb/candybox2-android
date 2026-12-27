@@ -138,31 +138,14 @@ module Saving{
                 LocalSaving.load(loadingString);
             break;
             case MainLoadingType.FILE:
-                var fileBools: string[] = loadingString.match(/bool +[a-zA-Z0-9_]+ *= *[a-zA-Z0-9_]+/g);
-                var fileNumbers: string[] = loadingString.match(/number +[a-zA-Z0-9_]+ *= *[a-zA-Z0-9_]+/g);
-                var fileStrings: string[] = loadingString.match(/string +[a-zA-Z0-9_]+ *= *[a-zA-Z0-9_]+/g);
-                
-                // Load the bools
-                if(fileBools != null){
-                    for(var i = 0; i < fileBools.length; i++){
-                        Saving.saveBool(fileBools[i].match(/[a-zA-Z0-9_]+=/)[0].replace("=", ""),
-                                        Saving.stringToBool(fileBools[i].match(/=[a-zA-Z0-9_]+/)[0].replace("=", "")));
-                    }
-                }
-                
-                // Load the numbers
-                if(fileNumbers != null){
-                    for(var i = 0; i < fileNumbers.length; i++){
-                        Saving.saveNumber(fileNumbers[i].match(/[a-zA-Z0-9_]+=/)[0].replace("=", ""),
-                                        Saving.stringToNumber(fileNumbers[i].match(/=[a-zA-Z0-9_]+/)[0].replace("=", "")));
-                    }
-                }
-                
-                // Load the strings
-                if(fileStrings != null){
-                    for(var i = 0; i < fileStrings.length; i++){
-                        Saving.saveString(fileStrings[i].match(/[a-zA-Z0-9_]+=/)[0].replace("=", ""),
-                                        fileStrings[i].match(/=[a-zA-Z0-9_]+/)[0].replace("=", ""));
+                // Accept the decimal and scientific forms used by Number.toString().
+                var field = /(bool|number|string)\s+([a-zA-Z0-9_]+)\s*=\s*([^,\s]+)/g;
+                var entry: RegExpExecArray;
+                while((entry = field.exec(loadingString)) != null){
+                    switch(entry[1]){
+                        case "bool": saveBool(entry[2], stringToBool(entry[3])); break;
+                        case "number": saveNumber(entry[2], stringToNumber(entry[3])); break;
+                        case "string": saveString(entry[2], entry[3]); break;
                     }
                 }
             break;

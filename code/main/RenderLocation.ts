@@ -17,6 +17,7 @@ class RenderLocation{
     }
     
     public setContentGap(gap: number): void{
+        if(typeof CandyAndroid !== "undefined") return;
         var ex: number, outerWidth: number, addGap: number = 0;
         
         // Get our outer width
@@ -39,6 +40,7 @@ class RenderLocation{
     }
 
     public setScrolling(scrolling: boolean, defaultScroll: number = 0): void{
+        if(typeof CandyAndroid !== "undefined") return;
         // If the scrolling is different
         if(this.scrolling != scrolling){
             this.scrolling = scrolling;

@@ -1,0 +1,52 @@
+plugins {
+    id 'com.android.application' version '8.11.1'
+}
+
+android {
+    namespace 'io.github.narmanb.candybox2'
+    compileSdk 36
+    buildToolsVersion "36.0.0"
+
+    defaultConfig {
+        applicationId 'io.github.narmanb.candybox2'
+        minSdk 28
+        targetSdk 36
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+def projectRoot = rootProject.projectDir.parentFile
+def webAssets = layout.buildDirectory.dir('generated/webAssets')
+
+def installWebTools = tasks.register('installWebTools', Exec) {
+    workingDir projectRoot
+    inputs.files(new File(projectRoot, 'package.json'), new File(projectRoot, 'package-lock.json'))
+    outputs.dir(new File(projectRoot, 'node_modules'))
+
+    commandLine 'npm', 'ci', '--no-audit', '--no-fund'
+}
+
+def bundleWebGame = tasks.register('bundleWebGame', Exec) {
+    dependsOn installWebTools
+    workingDir projectRoot
+    inputs.files(fileTree(projectRoot) {
+        include 'android/web/**', 'ascii/**', 'code/**/*.ts', 'css/**', 'libs/**', 'licenses/**',
+            'pythonScripts/*.py', 'scripts/build-web.py', 'text/**', 'candybox2_sourceCodeLicense.txt',
+            'package-lock.json'
+        exclude 'code/gen/**'
+    })
+    outputs.dir(webAssets)
+
+    commandLine 'python3', 'scripts/build-web.py', '--android', webAssets.get().asFile
+}
+
+android.sourceSets.main.assets.srcDir(webAssets)
+tasks.named('preBuild').configure {
+    dependsOn bundleWebGame
+}

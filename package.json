@@ -1,0 +1,12 @@
+{
+  "name": "candybox2-android",
+  "private": true,
+  "scripts": {
+    "build:web": "python3 scripts/build-web.py",
+    "test": "node --test tests/*.test.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.58.2",
+    "typescript": "1.7.5"
+  }
+}

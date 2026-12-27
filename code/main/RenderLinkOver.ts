@@ -13,6 +13,7 @@ class RenderLinkOver extends RenderLink{
     
     // Public methods
     public run(): void{
+        if(typeof CandyAndroid !== "undefined") CandyAndroid.describeAction(this.firstElement, this.secondElement);
         // We copy the render link so we can use it in the functions below
         var renderLink: RenderLinkOver = this;
         

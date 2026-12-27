@@ -145,6 +145,14 @@ class StatusBar{
     }
     
     // Public getters
+    public getTabs(): StatusBarTab[]{
+        return this.tabs;
+    }
+
+    public getSelectedTabIndex(): number{
+        return this.selectedTabIndex;
+    }
+
     public getRenderArea(): RenderArea{
         return this.renderArea;
     }

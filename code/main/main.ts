@@ -1,6 +1,8 @@
 ///<reference path="Game.ts"/>
 ///<reference path="./../../libs/jquery.d.ts"/>
 
+declare var CandyAndroid: any; // Provided by the Android entry point only.
+
 module Main{
     // The game
     var game: Game = null;
@@ -63,8 +65,19 @@ module Main{
     function start(): void{
         game = new Game(gameMode);
         Keyboard.setGame(game);
+        if(typeof CandyAndroid !== "undefined"){
+            if(loadingType == MainLoadingType.NONE){
+                var checkpoint: string = CandyAndroid.readInitialProgress(game);
+                if(checkpoint){
+                    loadingType = MainLoadingType.FILE;
+                    loadingString = checkpoint;
+                }
+            }
+            CandyAndroid.setGame(game);
+        }
         Saving.load(game, loadingType, loadingString);
         game.postLoad();
+        if(typeof CandyAndroid !== "undefined") CandyAndroid.gameReady();
     }
 }
 

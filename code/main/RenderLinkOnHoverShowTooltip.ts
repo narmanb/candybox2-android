@@ -15,6 +15,10 @@ class RenderLinkOnHoverShowTooltip extends RenderLink{
     
     // Public methods
     public run(): void{
+        if(typeof CandyAndroid !== "undefined"){
+            CandyAndroid.connectTooltip(this.classHover, this.classTooltip);
+            return;
+        }
         // We copy the render link so we can use it in the functions below
         var renderLink: RenderLinkOnHoverShowTooltip = this;
         

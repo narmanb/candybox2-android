@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Candy Box 2</string>
+    <string name="renderer_stopped">The game display stopped. Close and reopen Candy Box 2 to resume.</string>
+</resources>

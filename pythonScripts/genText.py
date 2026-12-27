@@ -5,11 +5,12 @@ from jsFormat import *
 
 tupleList = []
 rootdir = "./../text/"
-finalFileName = "./../code/gen/genText.ts"
+finalFileName = sys.argv[1] if len(sys.argv) > 1 else "./../code/gen/genText.ts"
 
 # We get the list of files in each subdirectory
 for root, subFolders, files in os.walk(rootdir):
-    for file in files:
+    subFolders.sort()
+    for file in sorted(files):
         fullPath = os.path.join(root, file)
         if(os.path.splitext(fullPath)[0].replace(rootdir, "") != "cauldron/en"): # We don't want to use cauldron/en because the cauldron english text is contained in the book ascii art
             tupleList.append((fullPath, os.path.splitext(fullPath)[0].replace(rootdir, "")))

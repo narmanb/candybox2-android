@@ -4,11 +4,12 @@ from jsFormat import *
 
 tupleList = []
 rootdir = "./../ascii/"
-finalFileName = "./../code/gen/genAscii.ts"
+finalFileName = sys.argv[1] if len(sys.argv) > 1 else "./../code/gen/genAscii.ts"
 
 # We get the list of files in each subdirectory
 for root, subFolders, files in os.walk(rootdir):
-    for file in files:
+    subFolders.sort()
+    for file in sorted(files):
         fullPath = os.path.join(root, file)
         tupleList.append((fullPath, os.path.splitext(fullPath)[0].replace(rootdir, "")))
         

@@ -32,6 +32,7 @@ class RenderLinkSimpleInput extends RenderLink{
             return false; // Avoid event bubbling
         });
         
-        if(this.hasFocus) $(this.element).focus();
+        if(typeof CandyAndroid !== "undefined") CandyAndroid.connectField(this.element, false);
+        else if(this.hasFocus) $(this.element).focus();
     }
 }

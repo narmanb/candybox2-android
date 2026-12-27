@@ -19,6 +19,10 @@ class ThirdHouseGame{
     }
     
     // Public methods
+    public getTouchControls(): string[]{
+        return ["previous", "next", "select"];
+    }
+
     public pressedDownButton(): void{
         
     }

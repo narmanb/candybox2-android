@@ -12,6 +12,8 @@ module Keyboard{
             // Can we use hotkeys ?
             var canUseHotkeys: boolean = getCanUseHotkeys();
             
+            if(typeof CandyAndroid !== "undefined" && (!canUseHotkeys || !CandyAndroid.isActive())) return;
+
             // Handle hotkeys
             for(var keyString in game.getHotkeys()){
                 if(event.which == game.getHotkeys()[keyString].getKey()){
@@ -53,7 +55,18 @@ module Keyboard{
         return true;
     }
     
+    export function clearPressed(): void{
+        if(game == null) return;
+        for(var key in game.getHotkeys()) game.getHotkeys()[key].setPressed(false);
+    }
+
+    export function invoke(key: string): void{
+        var hotkey = game.getHotkeys()[key];
+        if(hotkey && hotkey.getCallbackCollection()) hotkey.getCallbackCollection().fire();
+    }
+
     export function isKeyPressed(keyString: string): boolean{
-        return game.getHotkeys()[keyString].getPressed();
+        return game.getHotkeys()[keyString].getPressed() ||
+            (typeof CandyAndroid !== "undefined" && CandyAndroid.directionPressed(keyString));
     }
 }

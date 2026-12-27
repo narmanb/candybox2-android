@@ -7,6 +7,10 @@ Saving.registerBool("theHoleThirdChestFound", false);
 Saving.registerBool("theHoleFourthChestFound", false);
 
 class TheHole extends Quest{
+    public getTouchControls(): string[]{
+        return this.getQuestEnded() ? [] : ["left", "right"];
+    }
+
     // Variables which store the open states of the chests for the current quest
     private firstChestOpened: boolean = false;
     private secondChestOpened: boolean = false;
@@ -20,7 +24,7 @@ class TheHole extends Quest{
     
     // Constructor
     constructor(game: Game){
-        super(game, "You can move with the left and right arrow keys!");
+        super(game, typeof CandyAndroid !== "undefined" ? "Use Left and Right to steer as you fall." : "You can move with the left and right arrow keys!");
         
         // Resize the quest
         this.resizeQuest(100, 35, new Pos(100, 136));

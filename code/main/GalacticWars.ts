@@ -285,6 +285,12 @@ class GalacticWars extends ThirdHouseGame{
         this.getThirdHouse().getGame().setQuestSpeedUp(-50);
     }
     
+    public getTouchControls(): string[]{
+        if(this.step == GalacticWarsStep.GAME) return ["up", "down", "burst"];
+        if(this.step == GalacticWarsStep.LOSE) return ["continue"];
+        return [];
+    }
+
     public pressedDownButton(): void{
 
     }

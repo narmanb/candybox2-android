@@ -125,6 +125,7 @@ class Game{
     private questSpeedUp: number;
     
     // Local autosave
+    private questTimeoutId: number;
     private localAutosaveEnabled: boolean = false;
     private localAutosaveSlot: string = null;
     private localAutosaveTime: number = null; // Time in seconds before the next save
@@ -165,7 +166,7 @@ class Game{
         
         // We launch timeouts & intervals methods
         this.oneSecondIntervalId = window.setInterval(this.oneSecondMethod.bind(this), 1000);
-        window.setTimeout(this.questMethod.bind(this), 100);
+        this.questTimeoutId = window.setTimeout(this.questMethod.bind(this), 100);
     }
     
     // Public methods
@@ -178,6 +179,10 @@ class Game{
     }
     
     public applyInvertedColorsToCss(): void{
+        if(typeof CandyAndroid !== "undefined"){
+            CandyAndroid.setInvertedColors(Saving.loadBool("gameInvertedColors"));
+            return;
+        }
         if(Saving.loadBool("gameInvertedColors") == false)
             $('#invertColorsStylesheet').remove();
         else
@@ -231,6 +236,7 @@ class Game{
     
     public clearAllIntervals(): void{
         clearInterval(this.oneSecondIntervalId);
+        clearTimeout(this.questTimeoutId);
     }
     
     public disableLocalAutosave(): void{
@@ -261,6 +267,7 @@ class Game{
         
         this.player.reCalcMaxHp(); // We re calc the player max hp just in case
         this.calcLollipopFarmProduction(); // Idem for the farm production
+        if(typeof CandyAndroid !== "undefined") CandyAndroid.scheduleCheckpoint();
     }
     
     public getEqItemFromEqItemType(savingName: string, type: EqItemType): EqItem{
@@ -365,6 +372,7 @@ class Game{
         
         // Set the place
         this.place = place;
+        if(typeof CandyAndroid !== "undefined") CandyAndroid.placeChanged(place);
         
         // Callbacks
         this.resetResourcesCallbacks();
@@ -394,6 +402,7 @@ class Game{
         if(reAdd) this.statusBar.deleteAndReAddEverything();
         this.statusBar.updateAll();
         this.statusBarLocation.render(this.statusBar.getRenderArea());
+        if(typeof CandyAndroid !== "undefined") CandyAndroid.renderStatus(this, this.statusBar);
     }
     
     // "go to" methods
@@ -452,6 +461,10 @@ class Game{
     }
     
     public goToSave(): void{
+        if(typeof CandyAndroid !== "undefined"){
+            CandyAndroid.showSaves();
+            return;
+        }
         this.saveCurrentMapPlace();
         this.setPlace(new Save(this));
     }
@@ -717,6 +730,7 @@ class Game{
     
     private displayPlace(): void{
         this.displayArea(this.place.getRenderArea(), this.place.getScrolling(), this.place.getGap(), this.place.getDefaultScroll());
+        if(typeof CandyAndroid !== "undefined") CandyAndroid.renderPlace(this.place, this.place.getRenderArea());
     }
     
     private handleCandiesProduction(): void{
@@ -786,13 +800,18 @@ class Game{
     
     private questMethod(): void{
         // Re set the timeout, depending on if the time is slowed down or not
-        window.setTimeout(this.questMethod.bind(this), ((this.questSlowedDown && this.weAreQuesting)? 200:100 + this.getQuestSpeedUp()));
+        this.questTimeoutId = window.setTimeout(this.questMethod.bind(this), ((this.questSlowedDown && this.weAreQuesting)? 200:100 + this.getQuestSpeedUp()));
+        if(typeof CandyAndroid !== "undefined"){
+            if(!CandyAndroid.isActive()) return;
+            CandyAndroid.inputTick();
+        }
         
         // Special place callbacks
         this.questCallbackCollection.fire();
     }
     
     private oneSecondMethod(): void{
+        if(typeof CandyAndroid !== "undefined" && !CandyAndroid.isActive()) return;
         // Our methods
         this.player.magicHealthRegain();
         this.handleCandiesProduction();

@@ -5,3 +5,10 @@
 /candybox2.js
 /candybox2_uncompressed.js
 /code/gen/
+
+/node_modules/
+/build/
+/android/.gradle/
+/android/local.properties
+/android/**/build/
+/test-results/

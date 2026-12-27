@@ -31,6 +31,14 @@ class ThirdHouse extends House{
     }
     
     
+    public getTouchControls(): string[]{
+        return this.gameRunning == null ? [] : this.gameRunning.getTouchControls();
+    }
+
+    public willStopBeingDisplayed(): void{
+        if(typeof CandyAndroid !== "undefined") this.getGame().setQuestSpeedUp(0);
+    }
+
     // Private methods
     private addControls(x: number, y: number): void{
         // If there's a game running, we add the controls
@@ -127,7 +135,7 @@ class ThirdHouse extends House{
         this.renderArea.drawArray(Database.getAscii("places/village/thirdHouse"), 0, 3);
         
         // Add the buttons to insert candies
-        this.addInsertCandiesButtons(25, 28);
+        if(typeof CandyAndroid === "undefined" || this.gameRunning == null) this.addInsertCandiesButtons(25, 28);
         
         // Add the buttons to control the game
         this.addControls(29, 24);

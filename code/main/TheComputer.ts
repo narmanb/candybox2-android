@@ -38,6 +38,17 @@ class TheComputer extends Place{
         this.getGame().setIsStatusBarAllowedToUseTheNKey(true); // The status bar can use the n key now
     }
     
+    public getTouchControls(): string[]{
+        if(!this.on) return [];
+        if(this.state == TheComputerState.WAITING_FOR_RETURN) return ["terminalReturn"];
+        return ["terminalCommand"];
+    }
+
+    public submitTouchCommand(command: string): void{
+        for(var i = 0; i < command.length; i++) this.pressedKey(command[i]);
+        this.pressedEnter();
+    }
+
     // Private methods
     private addHotkeys(): void{
         // Hotkeys are added now
@@ -388,7 +399,7 @@ class TheComputer extends Place{
             // The status bar isn't allowed to use the n key anymore
             this.getGame().setIsStatusBarAllowedToUseTheNKey(false);
             // If we didn't add hotkeys yet, we do so
-            if(this.hotkeysAdded == false)
+            if(this.hotkeysAdded == false || typeof CandyAndroid !== "undefined")
                 this.addHotkeys();
         }
 

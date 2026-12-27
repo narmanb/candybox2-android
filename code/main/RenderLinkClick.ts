@@ -14,6 +14,13 @@ class RenderLinkClick extends RenderLink{
         // We copy the render link so we can use it in the functions below
         var renderLink: RenderLinkClick = this;
         
+        if(typeof CandyAndroid !== "undefined"){
+            CandyAndroid.connectAction(this.element, function(){
+                renderLink.callbackCollection.fire();
+            });
+            return;
+        }
+
         $(this.element).mouseup(function(event){
             renderLink.callbackCollection.fire();
             return false; // Avoid event bubbling

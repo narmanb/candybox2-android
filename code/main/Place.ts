@@ -25,6 +25,10 @@ class Place{
                              otherClass);
     }
     
+    public getTouchControls(): string[]{
+        return [];
+    }
+
     // Public getters
     public getDefaultScroll(): number{
         return 0;
