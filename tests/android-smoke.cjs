@@ -9,13 +9,30 @@ const adb = (...args) => execFileSync(process.env.ADB || "adb", args, {encoding:
 const launch = () => adb("shell", "am", "start", "-W", "-n", app + "/.GameActivity");
 const readProgress = () => adb("shell", "run-as", app, "cat", "files/progress.txt");
 
+const resource = '[data-resource="Candies"] strong';
+
 async function connect(serial) {
-  const devices = await android.devices();
-  const device = devices.find(candidate => candidate.serial() === serial);
-  assert.ok(device, "Playwright can see the selected Android emulator");
-  const webView = await device.webView({pkg: app}, {timeout: 60000});
-  const page = await webView.page();
-  return {device, page};
+  const deadline = Date.now() + 60000;
+  let lastError;
+  do {
+    const devices = await android.devices();
+    const device = devices.find(candidate => candidate.serial() === serial);
+    assert.ok(device, "Playwright can see the selected Android emulator");
+    try {
+      const webView = await device.webView({pkg: app}, {timeout: 12000});
+      const page = await webView.page();
+      await page.locator(resource).waitFor({timeout: 12000});
+      assert.equal(new URL(page.url()).hostname, "game.candybox2.invalid");
+      return {device, page};
+    } catch (error) {
+      lastError = error;
+      await device.close();
+      // WebView can replace its initial DevTools target during the first navigation.
+      if (!/closed|timeout/i.test(error.message)) throw error;
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
+  } while (Date.now() < deadline);
+  throw lastError;
 }
 
 async function tap(page, name) {
@@ -47,9 +64,6 @@ async function check() {
 
   let connection = await connect(serial);
   let page = connection.page;
-  const resource = '[data-resource="Candies"] strong';
-  await page.locator(resource).waitFor({timeout: 60000});
-  assert.equal(new URL(page.url()).hostname, "game.candybox2.invalid");
   await tap(page, "Eat all the candies");
   const normalHeight = await page.evaluate(() => innerHeight);
   await tap(page, "App options");
@@ -71,7 +85,6 @@ async function check() {
   launch();
   connection = await connect(serial);
   page = connection.page;
-  await page.locator(resource).waitFor();
   assert.match(readProgress(), new RegExp("gameCandiesEatenCurrent=" + eaten + "(?:,|$)"));
   const before = await page.locator(resource).textContent();
   adb("shell", "cmd", "window", "user-rotation", "lock", "1");
@@ -88,5 +101,10 @@ async function check() {
 
 check().catch(error => {
   console.error(error);
+  try {
+    console.error(adb("logcat", "-d", "-b", "crash", "-t", "60"));
+  } catch {
+    // Preserve the test error if the emulator has disconnected.
+  }
   process.exit(1);
 });

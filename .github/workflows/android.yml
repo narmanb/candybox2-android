@@ -81,7 +81,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: node tests/android-smoke.cjs android/app/build/outputs/apk/debug/app-debug.apk
       - name: Test offline installation and lifecycle on Android 17
-        if: steps.kvm.outputs.available == 'true'
+        if: ${{ !cancelled() && steps.kvm.outputs.available == 'true' }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 36
