@@ -428,7 +428,7 @@ window.CandyAndroid = (() => {
     for (const target of scene.querySelectorAll("[data-tooltip]")) {
       if (target.dataset.action) continue;
       const key = target.dataset.tooltip;
-      if (next.has(key) || next.size >= 20) continue;
+      if (next.has(key)) continue;
       const text = target.dataset.tooltipText;
       let label = text.split(/\s*[:\n]\s*/)[0];
       if (label.length > 48) label = "Details: " + label.slice(0, 42).trimEnd() + "…";
@@ -625,16 +625,21 @@ window.CandyAndroid = (() => {
     const resourceRoot = byId("resources");
     const unlocked = Saving.loadBool("statusBarUnlocked");
     const corner = document.querySelector("#statusBar .statusBarCornerButton");
-    if (unlocked && corner && !resourceRoot.querySelector(".corner")) {
+    const cornerRoot = byId("brandCorner");
+    if (unlocked && corner && !cornerRoot.querySelector(".corner")) {
       const node = button(corner.textContent.trim() || "+", () => {
         document.querySelector("#statusBar .statusBarCornerButton")?.click();
       }, "corner");
       node.setAttribute("aria-label", "Status frame corner");
-      resourceRoot.append(node);
+      cornerRoot.replaceChildren(node);
     }
-    const cornerButton = resourceRoot.querySelector(".corner");
+    const cornerButton = cornerRoot.querySelector(".corner");
     if (cornerButton) {
-      if (!unlocked) cornerButton.remove();
+      if (!unlocked) {
+        const mark = element("span", "◇");
+        mark.setAttribute("aria-hidden", "true");
+        cornerRoot.replaceChildren(mark);
+      }
       else cornerButton.textContent = corner?.textContent.trim() || "+";
     }
     const values = resources.map(([name, resource]) => [name, numberFormat.format(resource.getCurrent())]);

@@ -65,12 +65,15 @@ button.primary:active { background: var(--accent-dark); }
   justify-content: space-between;
 }
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-family: Georgia, serif;
   font-size: 1.28rem;
   font-weight: 700;
   letter-spacing: -.03em;
 }
-.brand-mark { color: var(--accent); }
+.brand-mark { color: var(--accent); display: inline-flex; }
 .toolbar { display: flex; gap: 5px; }
 .toolbar button { background: transparent; border-color: transparent; color: var(--accent-dark); font-size: .82rem; }
 .resources {
@@ -93,7 +96,7 @@ button.primary:active { background: var(--accent-dark); }
 }
 .resource strong { font-family: var(--mono); font-size: 1em; font-variant-numeric: tabular-nums; }
 .resource.health { background: #e1eee3; color: #244d3e; }
-.corner { order: 1; min-width: 48px; height: 48px; border-color: transparent; padding: 0; background: transparent; color: var(--accent); }
+.corner { min-width: 48px; height: 48px; margin-inline: -6px; border-color: transparent; padding: 0; background: transparent; color: var(--accent); }
 #play { min-width: 0; overflow: auto; overscroll-behavior-y: contain; }
 .page { max-width: 1120px; margin-inline: auto; padding: 16px clamp(12px, 4vw, 36px) 24px; }
 .scene-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
@@ -108,7 +111,7 @@ h2 { font-size: 1.35rem; }
 }
 .scene-scroll { overflow: auto; overscroll-behavior-x: contain; border-radius: 16px; }
 #mainContent {
-  position: static;
+  position: relative;
   display: block;
   min-width: 100%;
   width: max-content;
@@ -203,6 +206,7 @@ input[type="checkbox"] { width: 28px; height: 48px; margin: 0; accent-color: var
   border-color: #ba8a70;
   color: var(--accent-dark);
   touch-action: none;
+  -webkit-tap-highlight-color: transparent;
 }
 .controls button[data-held] { background: var(--accent-dark); color: white; }
 .controls button:not([data-held]):active { background: var(--accent-light); color: var(--accent-dark); }

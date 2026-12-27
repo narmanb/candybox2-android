@@ -246,6 +246,7 @@ public final class GameActivity extends Activity {
     public void onConfigurationChanged(Configuration config) {
         super.onConfigurationChanged(config);
         applyImmersive();
+        evaluate("clearInput()");
         evaluate("updateTextScale()");
     }
 
