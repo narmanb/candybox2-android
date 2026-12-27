@@ -80,6 +80,18 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: node tests/android-smoke.cjs android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Test offline installation and lifecycle on Android 17
+        if: steps.kvm.outputs.available == 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          system-image-api-level: '37.0'
+          arch: x86_64
+          target: default
+          avd-name: candybox2-api37
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: node tests/android-smoke.cjs android/app/build/outputs/apk/debug/app-debug.apk
       - name: Upload test screenshots
         if: always()
         uses: actions/upload-artifact@v4

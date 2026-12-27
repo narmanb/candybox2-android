@@ -51,9 +51,12 @@ async function check() {
   await page.locator(resource).waitFor({timeout: 60000});
   assert.equal(new URL(page.url()).hostname, "game.candybox2.invalid");
   await tap(page, "Eat all the candies");
+  const normalHeight = await page.evaluate(() => innerHeight);
   await tap(page, "App options");
   await tap(page, "Enter fullscreen");
+  await page.waitForFunction(height => innerHeight > height, normalHeight);
   await tap(page, "Exit fullscreen");
+  await page.waitForFunction(height => innerHeight === height, normalHeight);
   await tap(page, "App options");
   adb("shell", "input", "keyevent", "4");
   await page.locator("dialog").waitFor({state: "hidden"});
@@ -76,10 +79,11 @@ async function check() {
   assert.equal(await page.locator("#placeTitle").textContent(), "Candy Box");
   await page.waitForFunction(({resource, before}) => document.querySelector(resource).textContent !== before, {resource, before});
   mkdirSync("test-results", {recursive: true});
-  await page.screenshot({path: "test-results/android-landscape.png"});
+  const api = adb("shell", "getprop", "ro.build.version.sdk");
+  await page.screenshot({path: "test-results/android-api-" + api + "-landscape.png"});
   await connection.device.close();
   adb("shell", "cmd", "window", "user-rotation", "free");
-  console.log("APK installed and played offline; touch, immersive toggle, Back, rotation, and progress after force-stop and reinstall verified.");
+  console.log("API " + api + " APK installed and played offline; touch, immersive toggle, Back, rotation, and progress after force-stop and reinstall verified.");
 }
 
 check().catch(error => {
