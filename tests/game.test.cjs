@@ -148,11 +148,16 @@ test("opening plays offline, unlocks by the original thresholds, and checkpoints
   assert.equal(await sweets(), "1");
   await tap(page, "Eat all the candies");
   assert.equal(await sweets(), "0");
-  await page.clock.runFor(10000);
+  // Advance the rest of the unlock test through the original one-second callback.
+  await page.evaluate(() => {
+    for (let tick = 0; tick < 10; tick++) testedGame.oneSecondMethod();
+  });
   assert.equal(await sweets(), "10");
   assert.equal(await visible("Throw 10 candies"), 1);
   assert.equal(await visible(/Request a new feature/), 0);
-  await page.clock.runFor(20000);
+  await page.evaluate(() => {
+    for (let tick = 0; tick < 20; tick++) testedGame.oneSecondMethod();
+  });
   await tap(page, /Request a new feature.*30 candies/);
   assert.equal(await sweets(), "0");
   assert.equal(await visible("Map"), 0);

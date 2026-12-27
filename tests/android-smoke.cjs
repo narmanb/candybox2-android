@@ -37,6 +37,11 @@ async function tap(page, name) {
 async function check() {
   assert.ok(apk, "Pass the debug APK path");
   assert.match(adb("get-serialno"), /^emulator-/, "This smoke test resets the app on a disposable emulator");
+  const bootDeadline = Date.now() + 180000;
+  while (adb("shell", "getprop", "sys.boot_completed") !== "1") {
+    if (Date.now() >= bootDeadline) throw Error("The Android emulator did not complete boot.");
+    await new Promise(resolve => setTimeout(resolve, 2000));
+  }
   adb("shell", "cmd", "connectivity", "airplane-mode", "enable");
   adb("shell", "svc", "wifi", "disable");
   assert.equal(adb("shell", "settings", "get", "global", "airplane_mode_on"), "1");

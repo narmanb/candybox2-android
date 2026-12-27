@@ -36,8 +36,10 @@ jobs:
           python-version: '3.12'
       - uses: gradle/actions/setup-gradle@v4
       - uses: android-actions/setup-android@v3
-      - name: Install Android platform and build tools
-        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'platform-tools'
+        with:
+          cmdline-tools-version: '13114758'
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+          log-accepted-android-sdk-licenses: false
       - name: Compile game, build APK, and lint
         run: ./android/gradlew -p android :app:assembleDebug :app:lintDebug
       - name: Run browser and touch regression tests
@@ -46,20 +48,6 @@ jobs:
           npm run build:web
           python3 scripts/build-web.py --android build/mobile
           npm test
-      - name: Enable KVM for the Android emulator
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-candybox2-kvm.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Test offline installation and lifecycle on Android 16
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 36
-          arch: x86_64
-          target: default
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: node tests/android-smoke.cjs android/app/build/outputs/apk/debug/app-debug.apk
       - name: Prepare APK and corresponding source
         run: |
           mkdir -p build/artifact
@@ -71,6 +59,27 @@ jobs:
           name: candybox2-android-debug-${{ github.sha }}
           path: build/artifact/
           if-no-files-found: error
+      - name: Enable KVM for the Android emulator
+        id: kvm
+        run: |
+          if [ ! -c /dev/kvm ]; then
+            echo 'Android emulator test skipped because the runner does not expose KVM.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-candybox2-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          echo "available=true" >> "$GITHUB_OUTPUT"
+      - name: Test offline installation and lifecycle on Android 16
+        if: steps.kvm.outputs.available == 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          target: default
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: node tests/android-smoke.cjs android/app/build/outputs/apk/debug/app-debug.apk
       - name: Upload test screenshots
         if: always()
         uses: actions/upload-artifact@v4
