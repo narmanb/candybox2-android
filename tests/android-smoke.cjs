@@ -6,6 +6,7 @@ const app = "io.github.narmanb.candybox2";
 const hierarchyPath = "/data/local/tmp/candybox2-test.xml";
 const apk = process.argv[2];
 const checkControls = process.argv.includes("--controls");
+const checkRotation = !process.argv.includes("--skip-rotation");
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const adbName = process.env.ADB || "adb";
 const adb = (...args) => execFileSync(adbName, args, {encoding: "utf8", timeout: 60000}).trim();
@@ -110,29 +111,25 @@ async function check() {
   const before = countInSave("gameCandiesAccumulated");
   assert.ok(before >= savedTotal);
 
-  adb("shell", "cmd", "window", "user-rotation", "lock", "1");
-  try {
-    await waitFor("landscape rotation", () => {
-      if (api === "37") {
-        // Android 17's virtual GPU may crash in screencap. Check the activity itself.
-        const dump = adb("shell", "dumpsys", "-t", "5", "activity", app + "/.GameActivity");
-        return /mCurrentConfig=.*\bland\b/.test(dump);
+  await waitFor("candy production to resume", () => countInSave("gameCandiesAccumulated") > before);
+  console.log("API " + api + " APK passed offline launch, candy production, and save retention.");
+  if (checkRotation) {
+    adb("shell", "cmd", "window", "user-rotation", "lock", "1");
+    try {
+      await waitFor("landscape rotation", () => {
+        const image = capture();
+        return image.length > 24 && image.readUInt32BE(16) > image.readUInt32BE(20);
+      });
+      if (checkControls) {
+        await waitFor("the game to be visible in landscape", () => elementBounds(appHierarchy(), "App options"));
       }
-      const image = capture();
-      return image.length > 24 && image.readUInt32BE(16) > image.readUInt32BE(20);
-    });
-    await waitFor("candy production to resume", () => countInSave("gameCandiesAccumulated") > before);
-    if (checkControls) {
-      await waitFor("the game to be visible in landscape", () => elementBounds(appHierarchy(), "App options"));
-    }
-    if (api !== "37") {
       mkdirSync("test-results", {recursive: true});
       writeFileSync("test-results/android-api-" + api + "-landscape.png", capture());
+      console.log("Landscape rotation passed.");
+    } finally {
+      adb("shell", "cmd", "window", "user-rotation", "free");
     }
-  } finally {
-    adb("shell", "cmd", "window", "user-rotation", "free");
   }
-  console.log("API " + api + " APK passed offline launch, candy production, rotation, and save retention.");
   if (checkControls) console.log("Native touch, Android Back, and fullscreen entry and exit passed.");
 }
 
