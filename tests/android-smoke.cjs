@@ -113,6 +113,11 @@ async function check() {
   adb("shell", "cmd", "window", "user-rotation", "lock", "1");
   try {
     await waitFor("landscape rotation", () => {
+      if (api === "37") {
+        // Android 17's virtual GPU may crash in screencap. Check the activity itself.
+        const dump = adb("shell", "dumpsys", "-t", "5", "activity", app + "/.GameActivity");
+        return /mCurrentConfig=.*\bland\b/.test(dump);
+      }
       const image = capture();
       return image.length > 24 && image.readUInt32BE(16) > image.readUInt32BE(20);
     });
@@ -120,8 +125,10 @@ async function check() {
     if (checkControls) {
       await waitFor("the game to be visible in landscape", () => elementBounds(appHierarchy(), "App options"));
     }
-    mkdirSync("test-results", {recursive: true});
-    writeFileSync("test-results/android-api-" + api + "-landscape.png", capture());
+    if (api !== "37") {
+      mkdirSync("test-results", {recursive: true});
+      writeFileSync("test-results/android-api-" + api + "-landscape.png", capture());
+    }
   } finally {
     adb("shell", "cmd", "window", "user-rotation", "free");
   }
