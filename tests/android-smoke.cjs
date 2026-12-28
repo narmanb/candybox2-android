@@ -5,7 +5,7 @@ const { mkdirSync, writeFileSync } = require("node:fs");
 const app = "io.github.narmanb.candybox2";
 const hierarchyPath = "/data/local/tmp/candybox2-test.xml";
 const apk = process.argv[2];
-const checkFullscreen = process.env.FULLSCREEN_SMOKE !== 'false';
+const checkControls = process.argv.includes("--controls");
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const adbName = process.env.ADB || "adb";
 const adb = (...args) => execFileSync(adbName, args, {encoding: "utf8", timeout: 60000}).trim();
@@ -24,7 +24,14 @@ async function waitFor(description, condition, timeout = 30000) {
 }
 
 function appHierarchy() {
-  const result = adb("shell", "uiautomator", "dump", hierarchyPath);
+  let result;
+  try {
+    result = adb("shell", "uiautomator", "dump", hierarchyPath);
+  } catch (error) {
+    // Android can briefly have no accessibility root while changing windows.
+    if (/null root node|could not get idle state/i.test(error.stderr || error.stdout || "")) return null;
+    throw error;
+  }
   if (!result.includes(hierarchyPath)) return null;
   const xml = adb("shell", "cat", hierarchyPath);
   if (!xml.includes('package="' + app + '"')) return null;
@@ -49,7 +56,14 @@ async function tap(label) {
 }
 
 function countInSave(key) {
-  const match = new RegExp(key + "=(\\d+)(?:,|$)").exec(readProgress());
+  let progress;
+  try {
+    progress = readProgress();
+  } catch (error) {
+    if (/No such file or directory/i.test(error.stderr || "")) return 0;
+    throw error;
+  }
+  const match = new RegExp(key + "=(\\d+)(?:,|$)").exec(progress);
   return match ? Number(match[1]) : 0;
 }
 
@@ -66,30 +80,35 @@ async function check() {
   assert.match(adb("shell", "pm", "clear", app), /Success/);
   assert.match(launch(), /Status: ok/);
 
-  await tap("Eat all the candies");
-  const eaten = await waitFor("the eaten candy to persist", () => countInSave("gameCandiesEatenCurrent"));
-  if (checkFullscreen) {
+  await waitFor("offline candy production to reach the save file", () => countInSave("gameCandiesCurrent"));
+  let eaten = 0;
+  if (checkControls) {
+    await tap("Eat all the candies");
+    eaten = await waitFor("the eaten candy to persist", () => countInSave("gameCandiesEatenCurrent"));
     adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed");
     await tap("App options");
     await tap("Enter fullscreen");
     await tap("Exit fullscreen");
+    await tap("App options");
+    await waitFor("the options panel", () => elementBounds(appHierarchy(), "Close"));
+    adb("shell", "input", "keyevent", "4");
+    await waitFor("Android Back to close the options panel", () => {
+      const nodes = appHierarchy();
+      return elementBounds(nodes, "App options") && !elementBounds(nodes, "Close");
+    });
   }
-  await tap("App options");
-  await waitFor("the options panel", () => elementBounds(appHierarchy(), "Close"));
-  adb("shell", "input", "keyevent", "4");
-  await waitFor("Android Back to close the options panel", () => {
-    const nodes = appHierarchy();
-    return elementBounds(nodes, "App options") && !elementBounds(nodes, "Close");
-  });
 
   adb("shell", "input", "keyevent", "3");
   await sleep(600);
+  const savedCandies = countInSave("gameCandiesCurrent");
+  const savedTotal = countInSave("gameCandiesAccumulated");
   adb("shell", "am", "force-stop", app);
   assert.match(adb("install", "-r", apk), /Success/);
   assert.match(launch(), /Status: ok/);
-  await waitFor("the opening game after reinstall", () => elementBounds(appHierarchy(), "App options"));
+  assert.ok(countInSave("gameCandiesCurrent") >= savedCandies);
   assert.equal(countInSave("gameCandiesEatenCurrent"), eaten);
-  const before = countInSave("gameCandiesCurrent");
+  const before = countInSave("gameCandiesAccumulated");
+  assert.ok(before >= savedTotal);
 
   adb("shell", "cmd", "window", "user-rotation", "lock", "1");
   try {
@@ -97,15 +116,17 @@ async function check() {
       const image = capture();
       return image.length > 24 && image.readUInt32BE(16) > image.readUInt32BE(20);
     });
-    await waitFor("the game to be visible in landscape", () => elementBounds(appHierarchy(), "App options"));
-    await waitFor("candy production to resume", () => countInSave("gameCandiesCurrent") > before);
+    await waitFor("candy production to resume", () => countInSave("gameCandiesAccumulated") > before);
+    if (checkControls) {
+      await waitFor("the game to be visible in landscape", () => elementBounds(appHierarchy(), "App options"));
+    }
     mkdirSync("test-results", {recursive: true});
     writeFileSync("test-results/android-api-" + api + "-landscape.png", capture());
   } finally {
     adb("shell", "cmd", "window", "user-rotation", "free");
   }
-  console.log("API " + api + " APK installed and played offline; touch, Back, rotation, and save retention passed.");
-  if (checkFullscreen) console.log("Fullscreen entry and exit passed.");
+  console.log("API " + api + " APK passed offline launch, candy production, rotation, and save retention.");
+  if (checkControls) console.log("Native touch, Android Back, and fullscreen entry and exit passed.");
 }
 
 check().catch(error => {

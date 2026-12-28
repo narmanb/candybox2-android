@@ -50,7 +50,7 @@ npm test
 
 Serve the repository root with `python3 -m http.server 4173` to play the original desktop page at `http://localhost:4173`. The Android web shell is available at `http://localhost:4173/build/mobile/` for development. The regression suite uses disposable, source-based late-game setups. It sends touch events through the same screen controls used in the app.
 
-The Android smoke test requires a disposable emulator. It clears the app's data at setup to test its first launch in airplane mode.
+The Android smoke test requires a disposable emulator. It clears app data to verify first launch, candy production, rotation, and save retention in airplane mode. Pass `--controls` after the APK path to also check Android touch, Back, and fullscreen through the emulator's accessibility service.
 
 ```sh
 node tests/android-smoke.cjs android/app/build/outputs/apk/debug/app-debug.apk
