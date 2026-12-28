@@ -43,8 +43,13 @@ jobs:
       - name: Compile game, build APK, and lint
         run: ./android/gradlew -p android :app:assembleDebug :app:lintDebug
       - name: Run browser and touch regression tests
+        timeout-minutes: 5
         run: |
-          npx playwright install --with-deps chromium
+          if command -v google-chrome > /dev/null; then
+            export PLAYWRIGHT_CHROMIUM_EXECUTABLE="$(command -v google-chrome)"
+          else
+            npx playwright install --with-deps chromium
+          fi
           npm run build:web
           python3 scripts/build-web.py --android build/mobile
           npm test
