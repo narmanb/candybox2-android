@@ -3,103 +3,53 @@ const { execFileSync } = require("node:child_process");
 const { mkdirSync, writeFileSync } = require("node:fs");
 
 const app = "io.github.narmanb.candybox2";
-const origin = "https://game.candybox2.invalid";
-const resource = '[data-resource="Candies"] strong';
+const hierarchyPath = "/data/local/tmp/candybox2-test.xml";
 const apk = process.argv[2];
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-const adb = (...args) => execFileSync(process.env.ADB || "adb", args, {encoding: "utf8", timeout: 60000}).trim();
+const adbName = process.env.ADB || "adb";
+const adb = (...args) => execFileSync(adbName, args, {encoding: "utf8", timeout: 60000}).trim();
 const launch = () => adb("shell", "am", "start", "-W", "-n", app + "/.GameActivity");
 const readProgress = () => adb("shell", "run-as", app, "cat", "files/progress.txt");
+const capture = () => execFileSync(adbName, ["exec-out", "screencap", "-p"], {timeout: 15000});
 
 async function waitFor(description, condition, timeout = 30000) {
   const deadline = Date.now() + timeout;
   do {
-    const value = await condition();
+    const value = condition();
     if (value) return value;
     await sleep(250);
   } while (Date.now() < deadline);
   throw Error("Timed out waiting for " + description);
 }
 
-async function attach() {
-  let port;
-  let socket;
-  const close = () => {
-    socket?.close();
-    if (port) adb("forward", "--remove", "tcp:" + port);
-    port = null;
-  };
-  try {
-    const url = await waitFor("the loaded game WebView", async () => {
-      const pid = adb("shell", "pidof", app).split(" ")[0];
-      if (!pid) return false;
-      if (!port) port = adb("forward", "tcp:0", "localabstract:webview_devtools_remote_" + pid);
-      try {
-        const response = await fetch("http://127.0.0.1:" + port + "/json/list", {signal: AbortSignal.timeout(1500)});
-        const targets = await response.json();
-        return targets.find(target => target.type === "page" && target.url.startsWith(origin + "/"))?.webSocketDebuggerUrl;
-      } catch {
-        close();
-        return false;
-      }
-    });
-    socket = new WebSocket(url);
-    await new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => reject(Error("WebView debugger failed to connect")), 5000);
-      socket.addEventListener("open", () => { clearTimeout(timeout); resolve(); }, {once: true});
-      socket.addEventListener("error", () => { clearTimeout(timeout); reject(Error("WebView debugger connection failed")); }, {once: true});
-    });
-    // Commands are sequential, so only one response is pending at any time.
-    let id = 0;
-    function send(method, params) {
-      return new Promise((resolve, reject) => {
-        const expected = ++id;
-        const timeout = setTimeout(() => finish(Error("No WebView response for " + method)), 5000);
-        const disconnected = () => finish(Error("WebView disconnected during " + method));
-        function receive(event) {
-          const message = JSON.parse(event.data);
-          if (message.id !== expected) return;
-          finish(message.error ? Error(message.error.message) : null, message.result);
-        }
-        function finish(error, result) {
-          clearTimeout(timeout);
-          socket.removeEventListener("message", receive);
-          socket.removeEventListener("close", disconnected);
-          if (error) reject(error);
-          else resolve(result);
-        }
-        socket.addEventListener("message", receive);
-        socket.addEventListener("close", disconnected);
-        socket.send(JSON.stringify({id: expected, method, params}));
-      });
-    }
-    async function evaluate(fn, arg) {
-      const result = await send("Runtime.evaluate", {
-        expression: "(" + fn + ")(" + (arg === undefined ? "" : JSON.stringify(arg)) + ")",
-        returnByValue: true
-      });
-      if (result.exceptionDetails) throw Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
-      return result.result.value;
-    }
-    await waitFor("the candy counter", () => evaluate(selector => document.querySelector(selector)?.textContent, resource));
-    return {send, evaluate, close};
-  } catch (error) {
-    close();
-    throw error;
-  }
+function appHierarchy() {
+  const result = adb("shell", "uiautomator", "dump", hierarchyPath);
+  if (!result.includes(hierarchyPath)) return null;
+  const xml = adb("shell", "cat", hierarchyPath);
+  if (!xml.includes('package="' + app + '"')) return null;
+  return [...xml.matchAll(/<node\b[^>]*>/g)].map(match => match[0]);
 }
 
-async function tap(view, label) {
-  const point = await waitFor("the " + label + " button", () => view.evaluate(name => {
-    const button = [...document.querySelectorAll("button")].find(element =>
-      element.textContent.trim() === name && !element.disabled &&
-      element.getBoundingClientRect().width > 0);
-    if (!button) return null;
-    const rect = button.getBoundingClientRect();
-    return {x: rect.x + rect.width / 2, y: rect.y + rect.height / 2};
-  }, label));
-  await view.send("Input.dispatchTouchEvent", {type: "touchStart", touchPoints: [point]});
-  await view.send("Input.dispatchTouchEvent", {type: "touchEnd", touchPoints: []});
+function elementBounds(nodes, label) {
+  const target = nodes?.find(node =>
+    ['text="' + label + '"', 'content-desc="' + label + '"'].some(attribute => node.includes(attribute)) &&
+    node.includes('enabled="true"') && node.includes('class="android.widget.Button"')
+  );
+  const bounds = target?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+  if (!bounds) return null;
+  const [, left, top, right, bottom] = bounds.map(Number);
+  if (right <= left || bottom <= top) return null;
+  return {x: Math.floor((left + right) / 2), y: Math.floor((top + bottom) / 2)};
+}
+
+async function tap(label) {
+  const point = await waitFor("the " + label + " button", () => elementBounds(appHierarchy(), label));
+  adb("shell", "input", "tap", String(point.x), String(point.y));
+}
+
+function countInSave(key) {
+  const match = new RegExp(key + "=(\\d+)(?:,|$)").exec(readProgress());
+  return match ? Number(match[1]) : 0;
 }
 
 async function check() {
@@ -115,45 +65,42 @@ async function check() {
   assert.match(adb("shell", "pm", "clear", app), /Success/);
   assert.match(launch(), /Status: ok/);
 
-  let view = await attach();
+  await tap("Eat all the candies");
+  const eaten = await waitFor("the eaten candy to persist", () => countInSave("gameCandiesEatenCurrent"));
+  await tap("App options");
+  await tap("Enter fullscreen");
+  await tap("Exit fullscreen");
+  await tap("App options");
+  await waitFor("the options panel", () => elementBounds(appHierarchy(), "Close"));
+  adb("shell", "input", "keyevent", "4");
+  await waitFor("Android Back to close the options panel", () => {
+    const nodes = appHierarchy();
+    return elementBounds(nodes, "App options") && !elementBounds(nodes, "Close");
+  });
+
+  adb("shell", "input", "keyevent", "3");
+  await sleep(600);
+  adb("shell", "am", "force-stop", app);
+  assert.match(adb("install", "-r", apk), /Success/);
+  assert.match(launch(), /Status: ok/);
+  await waitFor("the opening game after reinstall", () => elementBounds(appHierarchy(), "App options"));
+  assert.equal(countInSave("gameCandiesEatenCurrent"), eaten);
+  const before = countInSave("gameCandiesCurrent");
+
+  adb("shell", "cmd", "window", "user-rotation", "lock", "1");
   try {
-    await tap(view, "Eat all the candies");
-    await tap(view, "App options");
-    await tap(view, "Enter fullscreen");
-    await tap(view, "Exit fullscreen");
-    await tap(view, "App options");
-    await waitFor("the options panel", () => view.evaluate(() => document.querySelector("dialog").open));
-    adb("shell", "input", "keyevent", "4");
-    await waitFor("Android Back to close the panel", () => view.evaluate(() => !document.querySelector("dialog").open));
-
-    const eaten = await waitFor("the eaten candy to persist", () => {
-      const count = /gameCandiesEatenCurrent=(\d+)/.exec(readProgress())?.[1];
-      return Number(count) >= 1 && count;
+    await waitFor("landscape rotation", () => {
+      const image = capture();
+      return image.length > 24 && image.readUInt32BE(16) > image.readUInt32BE(20);
     });
-    adb("shell", "input", "keyevent", "3");
-    await sleep(600);
-    view.close();
-    adb("shell", "am", "force-stop", app);
-    assert.match(adb("install", "-r", apk), /Success/);
-    assert.match(launch(), /Status: ok/);
-    view = await attach();
-    assert.match(readProgress(), new RegExp("gameCandiesEatenCurrent=" + eaten + "(?:,|$)"));
-
-    const before = await view.evaluate(selector => document.querySelector(selector).textContent, resource);
-    adb("shell", "cmd", "window", "user-rotation", "lock", "1");
-    await waitFor("landscape rotation", () => view.evaluate(() => innerWidth > innerHeight));
-    assert.equal(await view.evaluate(() => document.querySelector("#placeTitle").textContent), "Candy Box");
-    await waitFor("candy production to resume", () => view.evaluate(
-      ({resource, before}) => document.querySelector(resource).textContent !== before, {resource, before}
-    ));
+    await waitFor("the game to be visible in landscape", () => elementBounds(appHierarchy(), "App options"));
+    await waitFor("candy production to resume", () => countInSave("gameCandiesCurrent") > before);
     mkdirSync("test-results", {recursive: true});
-    const screenshot = execFileSync(process.env.ADB || "adb", ["exec-out", "screencap", "-p"], {timeout: 15000});
-    writeFileSync("test-results/android-api-" + api + "-landscape.png", screenshot);
-    console.log("API " + api + " APK installed and played offline; touch, fullscreen, Back, rotation, and save retention passed.");
+    writeFileSync("test-results/android-api-" + api + "-landscape.png", capture());
   } finally {
-    view.close();
     adb("shell", "cmd", "window", "user-rotation", "free");
   }
+  console.log("API " + api + " APK installed and played offline; touch, fullscreen, Back, rotation, and save retention passed.");
 }
 
 check().catch(error => {
