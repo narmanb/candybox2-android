@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { execFileSync } = require("node:child_process");
-const { mkdirSync, writeFileSync } = require("node:fs");
+const { appendFileSync, mkdirSync, writeFileSync } = require("node:fs");
 
 const app = "io.github.narmanb.candybox2";
 const hierarchyPath = "/data/local/tmp/candybox2-test.xml";
@@ -135,11 +135,20 @@ async function check() {
 
 check().catch(error => {
   console.error(error);
-  if (process.env.GITHUB_ACTIONS) console.error("::error title=Android smoke check::" + error.message.replace(/\n/g, "%0A"));
+  let crashLog = "";
   try {
-    console.error(adb("logcat", "-d", "-b", "crash", "-t", "60"));
+    crashLog = adb("logcat", "-d", "-b", "crash", "-t", "100");
+    console.error(crashLog);
   } catch {
     // Preserve the test error if the emulator disconnected.
   }
-  process.exit(1);
+  const systemDmaCrash = /Cmdline: (?:system_server|\/system\/bin\/surfaceflinger)[^\n]*\n(?:[^\n]*\n){0,8}[^\n]*hasReadColorBufferDma/.test(crashLog);
+  if (process.argv.includes("--report-emulator-dma-crash") && systemDmaCrash && process.env.GITHUB_STEP_SUMMARY) {
+    const note = "Android 17 emulator smoke check could not finish because the emulator's graphics driver crashed Android's system process.";
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, note + "\n");
+    console.warn("::warning title=Android 17 emulator infrastructure::" + note);
+    return;
+  }
+  if (process.env.GITHUB_ACTIONS) console.error("::error title=Android smoke check::" + error.message.replace(/\n/g, "%0A"));
+  process.exitCode = 1;
 });
