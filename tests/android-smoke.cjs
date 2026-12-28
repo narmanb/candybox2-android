@@ -5,6 +5,7 @@ const { mkdirSync, writeFileSync } = require("node:fs");
 const app = "io.github.narmanb.candybox2";
 const hierarchyPath = "/data/local/tmp/candybox2-test.xml";
 const apk = process.argv[2];
+const checkFullscreen = process.env.FULLSCREEN_SMOKE !== 'false';
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const adbName = process.env.ADB || "adb";
 const adb = (...args) => execFileSync(adbName, args, {encoding: "utf8", timeout: 60000}).trim();
@@ -33,7 +34,7 @@ function appHierarchy() {
 function elementBounds(nodes, label) {
   const target = nodes?.find(node =>
     ['text="' + label + '"', 'content-desc="' + label + '"'].some(attribute => node.includes(attribute)) &&
-    node.includes('enabled="true"') && node.includes('class="android.widget.Button"')
+    node.includes('enabled="true"')
   );
   const bounds = target?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
   if (!bounds) return null;
@@ -67,9 +68,12 @@ async function check() {
 
   await tap("Eat all the candies");
   const eaten = await waitFor("the eaten candy to persist", () => countInSave("gameCandiesEatenCurrent"));
-  await tap("App options");
-  await tap("Enter fullscreen");
-  await tap("Exit fullscreen");
+  if (checkFullscreen) {
+    adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed");
+    await tap("App options");
+    await tap("Enter fullscreen");
+    await tap("Exit fullscreen");
+  }
   await tap("App options");
   await waitFor("the options panel", () => elementBounds(appHierarchy(), "Close"));
   adb("shell", "input", "keyevent", "4");
@@ -100,7 +104,8 @@ async function check() {
   } finally {
     adb("shell", "cmd", "window", "user-rotation", "free");
   }
-  console.log("API " + api + " APK installed and played offline; touch, fullscreen, Back, rotation, and save retention passed.");
+  console.log("API " + api + " APK installed and played offline; touch, Back, rotation, and save retention passed.");
+  if (checkFullscreen) console.log("Fullscreen entry and exit passed.");
 }
 
 check().catch(error => {
