@@ -59,6 +59,49 @@ jobs:
           name: candybox2-android-debug-${{ github.sha }}
           path: build/artifact/
           if-no-files-found: error
+      - name: Upload browser test screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: candybox2-browser-test-screenshots-${{ github.sha }}
+          path: test-results/
+          if-no-files-found: ignore
+
+  native-smoke:
+    name: Android ${{ matrix.android }} emulator
+    needs: build-and-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - android: 16
+            api: '36'
+            image: '36'
+            target: default
+          - android: 17
+            api: '37'
+            image: '37.0'
+            target: google_apis
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '13114758'
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: candybox2-android-debug-${{ github.sha }}
+          path: build/artifact
       - name: Enable KVM for the Android emulator
         id: kvm
         run: |
@@ -70,32 +113,26 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           echo "available=true" >> "$GITHUB_OUTPUT"
-      - name: Test offline installation and lifecycle on Android 16
+      - name: Test offline installation and lifecycle
         if: steps.kvm.outputs.available == 'true'
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          EXPECTED_API: ${{ matrix.api }}
         with:
           api-level: 36
+          system-image-api-level: ${{ matrix.image }}
           arch: x86_64
-          target: default
+          target: ${{ matrix.target }}
+          profile: pixel_7
+          ram-size: 4096M
+          emulator-boot-timeout: 270
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: node tests/android-smoke.cjs android/app/build/outputs/apk/debug/app-debug.apk
-      - name: Test offline installation and lifecycle on Android 17
-        if: ${{ !cancelled() && steps.kvm.outputs.available == 'true' }}
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 36
-          system-image-api-level: '37.0'
-          arch: x86_64
-          target: default
-          avd-name: candybox2-api37
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: node tests/android-smoke.cjs android/app/build/outputs/apk/debug/app-debug.apk
-      - name: Upload test screenshots
+          emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim -no-metrics
+          script: node tests/android-smoke.cjs build/artifact/candybox2-android-debug.apk
+      - name: Upload Android test screenshot
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: candybox2-android-test-screenshots-${{ github.sha }}
+          name: candybox2-android-${{ matrix.android }}-test-screenshot-${{ github.sha }}
           path: test-results/
           if-no-files-found: ignore
